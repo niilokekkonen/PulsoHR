@@ -71,6 +71,7 @@ class OledDisplay:
 
 # 2. order Butterworth bandpass filter
 # y[n] = b0*x[n] + b1*x[n-1] + b2*x[n-2] - a1*y[n-1] - a2*y[n-2]
+# coefficients of a and b were counted using SciPy, check Butterwort_settings.ipynb
 class Butterworth:
     def __init__(self):
         
@@ -162,10 +163,10 @@ class Measurement:
                 self._first_th_init = False
             
     
-    # Detecting peaks
+    # Peak detect based on two points based on the signal 
     def detect_peak(self, sample):
         now = time.ticks_ms()
-        # Going up
+        # Going up, if prev_sample < treshold and sample >= th High
         if self.prev_sample < self.th_high and sample >= self.th_high:
             self.up = True
         # Checking last state and if now going down
