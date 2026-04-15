@@ -14,7 +14,7 @@ from piotimer import Piotimer
 # Reads the pulse sensor values and saves it in fifo
 class PulseSensor:
     def __init__(self, sensor_pin=27):
-        self.sensor = ADC(Pin(sensor_pin, Pin.IN))
+        self.sensor = ADC(Pin(sensor_pin))
         #Fifo with 512 slots for samples
         self.samples = Fifo(512, 'i')
 
@@ -68,7 +68,7 @@ class OledDisplay:
         self.framebuffer = framebuf.FrameBuffer(bytearray(128 * 48 // 8), 128, 48, framebuf.MONO_VLSB)
         
 
-# 2. order Butterworth bandpass filter, using Direct Form II Transposed
+# 2. order Butterworth bandpass biquad, using Direct Form II Transposed
 # y[n] = b0*x[n] + b1*x[n-1] + b2*x[n-2] - a1*y[n-1] - a2*y[n-2]
 # coefficients of a and b were calculated using SciPy, check Butterworth_settings.ipynb
 class Butterworth:
@@ -112,15 +112,17 @@ class Measurement:
         self.max_val = (2**16)-1  # 65535
         
         # For peak analysis
-        self.peaks = []
-        self.ibi_buf = []
+        self.peak_index = 0
+        self.prev_peak = 0
+        self.ibi_buf = 0
+        self.ibi_count = 0
+        self.ibi_in_ms = 0
         
         # For peak detection
-        self.up = False
-        self.prev_sample = 0
+        self.above = False
         self.sample_count = 0
         
-        # placeholder Treshold to prevent errors
+        # placeholder variables to prevent errors
         self.th_high = 0
         self.th_low = 0
         self.height = 0
@@ -151,53 +153,48 @@ class Measurement:
     # Peak detect based on two points based on the signal 
     def detect_peak(self, sample):
         
-        # Going up, if prev_sample < treshold and sample >= th High
-        if self.prev_sample < self.th_high and sample >= self.th_high:
-            self.up = True
-        # Checking last state and if now going down
-        elif self.up and sample < self.prev_sample:
-            # Debounce based on samples
-            if not self.peaks or self.sample_count - self.peaks[-1] > 70:
-                self.peaks.append(self.sample_count)
-                self.led.blinky()
-                
-                # Limiting peaks buffer
-                if len(self.peaks) > 4:
-                    self.peaks.pop(0)
-    
-                # The first 4 samples maybe    
-                if len(self.peaks) == 4:
-                    self.calc_hr()
-            
-            self.up = False
-        self.prev_sample = sample
+       # When sample is above high treshold
+       if sample >= self.th_high and not self.above:
+           self.above = True
+           self.start_time = self.sample_count
+       
+       # When the sample goes below treshold, the peak is in between
+       if sample <= self.th_high and self.above:
+           self.peak = True
+           self.end_time = self.sample_count
+           
+       # When going below treshold, the peak is recognized as a real peak
+       if sample <= self.th_low and self.above:
+           self.above = False
+           self.pulse_width = self.end_time - self.start_time
+           # The peak is almost a parabola, so the peak is between those points
+           # Due to the parabolas symmetrical nature
+           self.peak_index = self.start_time + (self.pulse_width / 2)
+           self.led.blinky()
+           print(self.peak_index)
+           self.calc_hr(self.peak_index)
         
         
     # To calculate IBI and BPM
-    def calc_hr(self):
+    def calc_hr(self, cur_peak):
         
-        # To ensure enough peak times
-        if len(self.peaks) < 3:
+        if self.prev_peak == 0:
+            self.prev_peak = cur_peak
             return
         
-        # peak difference in samples
-        peak_diff = self.peaks[-1] - self.peaks[-2]
-        # Difference in ms, freq = 250
-        ibi_in_ms = peak_diff * (1000 / 250)
-        
-        self.ibi_buf.append(ibi_in_ms)
-        
-        # limiting the ibi buffer
-        if len(self.ibi_buf) > 8:
-            self.ibi_buf.pop(0)
+        if cur_peak > 0:
+            # peak difference in samples
+            peak_diff = cur_peak - self.prev_peak
             
-        if len(self.ibi_buf) >= 3:
+            # Difference in ms, ibi_in_ms = peak_diff * (1000/250)
+            self.ibi_in_ms += peak_diff * 4
+            self.ibi_count += 1
             # Avg ibi and avg bpm
-            self.avg_ibi = sum(self.ibi_buf) / len(self.ibi_buf)
+            self.avg_ibi = self.ibi_in_ms / self.ibi_count
             self.avg_bpm = 60000 / self.avg_ibi
             
             print(self.avg_bpm, self.avg_ibi)
-                
+            self.prev_peak = cur_peak        
 
                 
     # Scale the signal for plotting        
@@ -218,11 +215,9 @@ class Measurement:
                               callback=self.sensor.read_sensor)
         
         # 30 sec measurement perioid
-        # 30 secs * 250 Hz = 7500 samples in 30 seconds
+        # 30 secs * 250 Hz = 7500 samples, in 30 seconds
         countdown = 30 * 250
         
-        # To Plot a neat signal
-        self.plotter_count = 0
         
         while True:
             # If 7500 samples have been passed, 30 seconds of measurement is complete
@@ -240,8 +235,8 @@ class Measurement:
             
                 # filtered signal    
                 filtered = self.filter.process(sample)
-                self.plotter_count += 1
-                
+    
+                # Calculate treshold, from filtered signal
                 self.calc_th(filtered)
                 
                 # Detecting peaks after 2 seconds of data has passed.
