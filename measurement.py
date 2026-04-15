@@ -1,7 +1,6 @@
 import micropython
 micropython.alloc_emergency_exception_buf(200)
 
-from filefifo import Filefifo
 from fifo import Fifo
 import time, framebuf
 from machine import Pin, ADC, I2C
@@ -16,7 +15,7 @@ from piotimer import Piotimer
 class PulseSensor:
     def __init__(self, sensor_pin=27):
         self.sensor = ADC(Pin(sensor_pin, Pin.IN))
-        #Fifo with 500 samples for analyzing, 12 sample 'buffer window'
+        #Fifo with 512 slots for samples
         self.samples = Fifo(512, 'i')
 
     
@@ -40,7 +39,7 @@ class Led:
         self.off_time = 0
     
     # Timed blinking LED
-    # 60 ms, timer
+    # 60 ms timer
     def blinky(self, duration=60):
         self.led.on()
         self.off_time = time.ticks_add(time.ticks_ms(), duration)
@@ -69,18 +68,17 @@ class OledDisplay:
         self.framebuffer = framebuf.FrameBuffer(bytearray(128 * 48 // 8), 128, 48, framebuf.MONO_VLSB)
         
 
-# 2. order Butterworth bandpass filter
+# 2. order Butterworth bandpass filter, using Direct Form II Transposed
 # y[n] = b0*x[n] + b1*x[n-1] + b2*x[n-2] - a1*y[n-1] - a2*y[n-2]
-# coefficients of a and b were counted using SciPy, check Butterwort_settings.ipynb
+# coefficients of a and b were calculated using SciPy, check Butterworth_settings.ipynb
 class Butterworth:
     def __init__(self):
-        
         # b0, b1, b2
         self.b = [ 0.05470406, 0, -0.05470406]
-        # a0, a1, a2
+        # a0 = 1, a1, a2
         self.a = [ 1, -1.88939647,  0.89059187]
         
-        # Adding factors to memory
+        # Keeping track of data
         self.s1 = 0
         self.s2 = 0
         
@@ -114,77 +112,61 @@ class Measurement:
         self.max_val = (2**16)-1  # 65535
         
         # For peak analysis
-        self.peak_times = []
+        self.peaks = []
         self.ibi_buf = []
         
         # For peak detection
         self.up = False
-        
-        # Last peak time
-        self.last_peak = 0 #ms
-        # Cooldown between peaks
-        self.peak_cd = 400 # ms
         self.prev_sample = 0
+        self.sample_count = 0
         
         # placeholder Treshold to prevent errors
-        self.th_high = 50
-        self.th_low = -10
-        # Flag for treshold initialization
-        self.th_init = False
-        self._first_th_init = True
+        self.th_high = 0
+        self.th_low = 0
+        self.height = 0
         
-    
+        
         # butterworth filter
         self.filter = Butterworth()
-    
-        
     
             
     # Calculating the treshold and setting min/max values    
     def calc_th(self, sample):
         self.buffer.append(sample)
-        if len(self.buffer) >= 250:
+        # Calculating the treshold after 2 seconds of data
+        if len(self.buffer) >= 500:
             self.max_val = max(self.buffer)
             self.min_val = min(self.buffer)
-            self.buffer = []
+            self.buffer = []    
             
-            # Treshold = middle + 0.3 * height
             mid = (self.max_val + self.min_val) / 2
-            height = (self.max_val - self.min_val)
+            self.height = self.max_val - self.min_val
             
-            # High treshold
-            self.th_high = mid + 0.3 * height
-            # Low treshold
-            self.th_low = mid - 0.3 * height
-            self.th_init = True
-            if self._first_th_init:
-                self.ibi_buf = []
-                self.peak_times = []
-                self._first_th_init = False
+            # High treshold, middle + 15% of height
+            self.th_high = mid + 0.15 * self.height
+            # Low treshold, middle - 15% of height 
+            self.th_low = mid - 0.15 * self.height
             
     
     # Peak detect based on two points based on the signal 
     def detect_peak(self, sample):
-        now = time.ticks_ms()
+        
         # Going up, if prev_sample < treshold and sample >= th High
         if self.prev_sample < self.th_high and sample >= self.th_high:
             self.up = True
         # Checking last state and if now going down
-        elif self.up and sample < self.th_low:
-            # Debounce based on time
-            if time.ticks_diff(now, self.last_peak) > self.peak_cd:
-                
-                # Take the last_peak time in ms and place it in a list for analysis
-                self.last_peak = now
-                self.peak_times.append(self.last_peak)
+        elif self.up and sample < self.prev_sample:
+            # Debounce based on samples
+            if not self.peaks or self.sample_count - self.peaks[-1] > 70:
+                self.peaks.append(self.sample_count)
                 self.led.blinky()
                 
-                # Limiting peak time buffer
-                if len(self.peak_times) > 4:
-                    self.peak_times.pop(0)
-                    
-                # The first 4 samples are noisy    
-                if len(self.peak_times) == 4:
+                # Limiting peaks buffer
+                if len(self.peaks) > 4:
+                    self.peaks.pop(0)
+    
+                # The first 4 samples maybe    
+                if len(self.peaks) == 4:
                     self.calc_hr()
             
             self.up = False
@@ -195,11 +177,14 @@ class Measurement:
     def calc_hr(self):
         
         # To ensure enough peak times
-        if len(self.peak_times) < 3:
+        if len(self.peaks) < 3:
             return
         
-        # inter beat interval in ms
-        ibi_in_ms = self.peak_times[-1] - self.peak_times[-2]
+        # peak difference in samples
+        peak_diff = self.peaks[-1] - self.peaks[-2]
+        # Difference in ms, freq = 250
+        ibi_in_ms = peak_diff * (1000 / 250)
+        
         self.ibi_buf.append(ibi_in_ms)
         
         # limiting the ibi buffer
@@ -217,14 +202,13 @@ class Measurement:
                 
     # Scale the signal for plotting        
     def scale(self, signal):
-        # Skalar factor 0.02 = signal * 1 / 50
-        scaled = int(signal * 0.02)
-        
-        if scaled > 100:
-            scaled = 100
-        if scaled < -100:
-            scaled = -100
+        # Preventing division by 0
+        if self.height <= 0:
+            return 0
+        # Scalar factor 0.02 = signal * 1 / 50
+        scaled = int((signal - self.min_val) / self.height * 100 - 50)
         return scaled
+        
         
     # Method to process signal and control measurement    
     def measure(self):
@@ -233,41 +217,37 @@ class Measurement:
                               freq=250,
                               callback=self.sensor.read_sensor)
         
-        # Saving the current time
-        start_time = time.ticks_ms()
-        countdown = 30000 #ms = 30 seconds of measurement
+        # 30 sec measurement perioid
+        # 30 secs * 250 Hz = 7500 samples in 30 seconds
+        countdown = 30 * 250
         
         # To Plot a neat signal
         self.plotter_count = 0
         
         while True:
-            
-            #30 sec measurement perioid
-            elapsed = time.ticks_diff(time.ticks_ms(), start_time)
-            if elapsed > countdown:
+            # If 7500 samples have been passed, 30 seconds of measurement is complete
+            if self.sample_count > countdown:
                 print(f"Measurement complete")
+                self.sample_count = 0
+                self.timer.deinit()
                 self.led.off()
                 break
             
             # Reading fifo when it's not empty
             while not self.sensor.samples.empty():
                 sample = self.sensor.samples.get()
-                
-                  
+                self.sample_count += 1
+            
                 # filtered signal    
                 filtered = self.filter.process(sample)
                 self.plotter_count += 1
                 
                 self.calc_th(filtered)
-                # When treshold is initialized, detect peaks
-                if self.th_init:
-                    self.detect_peak(filtered)
-                if self.plotter_count >= 6:
-                    scaled_filter = self.scale(filtered)
-                    print(scaled_filter)
-                    #print(scaled_filter, self.th_high, self.th_low)
-                    self.plotter_count = 0
                 
+                # Detecting peaks after 2 seconds of data has passed.
+                # Treshold is stable
+                if self.sample_count >= 500:
+                    self.detect_peak(filtered)
                 
                 self.led.update()
             
