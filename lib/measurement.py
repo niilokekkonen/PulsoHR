@@ -68,7 +68,7 @@ class OledDisplay:
         self.framebuffer = framebuf.FrameBuffer(bytearray(128 * 48 // 8), 128, 48, framebuf.MONO_VLSB)
         
 
-# 2. order Butterworth bandpass biquad, using Direct Form II Transposed
+# 2. order bandpass biquad filter, using Direct Form II Transposed
 # y[n] = b0*x[n] + b1*x[n-1] + b2*x[n-2] - a1*y[n-1] - a2*y[n-2]
 # coefficients of a and b were calculated using SciPy, check Butterworth_settings.ipynb
 class Butterworth:
@@ -171,7 +171,7 @@ class Measurement:
            # Due to the parabolas symmetrical nature
            self.peak_index = self.start_time + (self.pulse_width / 2)
            self.led.blinky()
-           print(self.peak_index)
+           #print(self.peak_index)
            self.calc_hr(self.peak_index)
         
         
@@ -189,11 +189,12 @@ class Measurement:
             # Difference in ms, ibi_in_ms = peak_diff * (1000/250)
             self.ibi_in_ms += peak_diff * 4
             self.ibi_count += 1
+            self.ibi_buf += self.ibi_in_ms
             # Avg ibi and avg bpm
             self.avg_ibi = self.ibi_in_ms / self.ibi_count
             self.avg_bpm = 60000 / self.avg_ibi
             
-            print(self.avg_bpm, self.avg_ibi)
+            #print(self.avg_bpm, self.avg_ibi)
             self.prev_peak = cur_peak        
 
                 
@@ -226,7 +227,7 @@ class Measurement:
                 self.sample_count = 0
                 self.timer.deinit()
                 self.led.off()
-                break
+                return self
             
             # Reading fifo when it's not empty
             while not self.sensor.samples.empty():
@@ -248,7 +249,7 @@ class Measurement:
             
             
                 
-measure_hr = Measurement().measure()
+#measure_hr = Measurement().measure()
 
                 
                 
