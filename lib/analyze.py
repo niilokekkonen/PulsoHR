@@ -24,6 +24,8 @@ class Analysis:
     
 ibi_buf = m.ibi_buf
 ibi_count = m.ibi_count
-bpm = m.avg_bpm
+bpm = m.bpm
 test = Analysis(ibi_buf, ibi_count, bpm)
 print(test.bpm)
+for i in ibi_buf:
+    print(i)
