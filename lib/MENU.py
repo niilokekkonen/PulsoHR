@@ -8,7 +8,7 @@ class menu_loader:
         """
         self.i2c = I2C(1, sda=Pin(SDAPin), scl=Pin(SCLPin))
         self.display = ssd1306.SSD1306_I2C(128, 64, self.i2c)
-        f = open("/bin/pulsohr_logo", "rb")        
+        f = open("/bitmap/pulsohr_logo", "rb")        
         self.logo_bin = bytearray(f.read())
         f.close()
         self.logo_buffer = framebuf.FrameBuffer(self.logo_bin, 32, 24, framebuf.MVLSB)
