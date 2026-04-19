@@ -9,7 +9,6 @@ from piotimer import Piotimer
 
 
 
-
 #Class for the pulse sensor
 # Reads the pulse sensor values and saves it in fifo
 class PulseSensor:
@@ -76,18 +75,18 @@ class Butterworth:
         # first biquad (b1) coefficients
         # b0, b1, b2, a0, a1, a2
         # a0 = 1, so it's an useless variable to keep
-        self.b1b0 = 0.00801714      
-        self.b1b1 =  0.01603429
-        self.b1b2 = 0.00801714
-        self.b1a1= -1.74151056
-        self.b1a2= 0.77409684    
+        self.b1b0 = 0.00308602     
+        self.b1b1 =  0.00617203
+        self.b1b2 = 0.00308602
+        self.b1a1= -1.8482141 
+        self.b1a2= 0.86096381   
         # second biquad (b2) coefficients
         # b0, b1,b2 a0, a1, a2
         self.b2b0 = 1
         self.b2b1 = -2
         self.b2b2 = 1
-        self.b2a1 = -1.9859283   
-        self.b2a2 = 0.98603847
+        self.b2a1 = -1.98618458  
+        self.b2a2 = 0.98630016
         # Keeping track of data
         self.s1 = 0
         self.s2 = 0
@@ -157,16 +156,15 @@ class Measurement:
         # butterworth filter
         self.filter = Butterworth()
     
-    # FIX: Shorter treshold, reseting the buffer delays the beat detection too much        
+    # FIXED: Shorter treshold, reseting the buffer delays the beat detection too much        
     # Calculating the treshold and setting min/max values    
     def calc_th(self, sample):
         self.buffer.append(sample)
-        # Calculating the treshold after 2 seconds of data
-        if len(self.buffer) >= 500:
+        # Calculating the treshold every second of data
+        if len(self.buffer) >= 250:
             self.max_val = max(self.buffer)
             self.min_val = min(self.buffer)
             self.buffer = []
-            
             
             mid = (self.max_val + self.min_val) / 2
             self.height = self.max_val - self.min_val
@@ -179,9 +177,6 @@ class Measurement:
     
     # Peak detect based on two points based on the signal 
     def detect_peak(self, sample):
-        if self.sample_count < self.hr_cooldown:
-            return
-        
         # When sample is above high treshold
         if sample >= self.th_high and not self.above:
             self.above = True
@@ -189,22 +184,24 @@ class Measurement:
             self.first_pass = False
        
         # When the sample goes below treshold, the peak is in between
-        if sample < self.th_high and not self.first_pass:
+        if sample < self.th_high and not self.first_pass and self.above:
             self.end_time = self.sample_count
             self.first_pass = True # Passed the high treshold.
            
         # When going below treshold, the peak is recognized as a real peak
         if sample <= self.th_low and self.first_pass and self.above:
             self.above = False
-            self.pulse_width = self.end_time - self.start_time
-            # The peak is almost a parabola, so the peak is between treshold points
-            # Due to the parabolas symmetrical nature
-            self.peak_index = self.start_time + (self.pulse_width / 2)
-            # Setting the new cooldown
-            self.hr_cooldown = self.sample_count + 50 # 200ms Debounce
-            self.led.blinky()
-            #print(self.peak_index)
-            self.calc_hr(self.peak_index)
+            self.first_pass = False
+            if self.sample_count >= self.hr_cooldown:
+                self.pulse_width = self.end_time - self.start_time
+                # The peak is almost a parabola, so the peak is between treshold points
+                # Due to the parabolas symmetrical nature
+                self.peak_index = self.start_time + (self.pulse_width / 2)
+                # Setting the new cooldown
+                self.hr_cooldown = self.sample_count + 50 # 200ms Debounce
+                self.led.blinky()
+                #print(self.peak_index)
+                self.calc_hr(self.peak_index)
 
 
             
@@ -272,19 +269,13 @@ class Measurement:
                 filtered = self.filter.process(sample)
                 # Calculate treshold, from filtered signal
                 self.calc_th(filtered)
-                print(filtered)
+                #print(filtered)
                 
                 # Detecting peaks after 2 seconds of data has passed.
                 # Treshold is stable
                 if self.sample_count >= 500:
                     self.detect_peak(filtered)
                 
-                self.led.update()
+            self.led.update()
             
-            
-                
-measure_hr = Measurement().measure()
-
-                
-                
-        
+                 
