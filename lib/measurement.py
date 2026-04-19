@@ -6,6 +6,9 @@ import time, framebuf
 from machine import Pin, ADC, I2C
 from ssd1306 import SSD1306_I2C
 from piotimer import Piotimer
+import gc
+gc.collect()
+start_ram = gc.mem_alloc()
 
 
 
@@ -20,7 +23,6 @@ class PulseSensor:
     
     #Reading the sensor data    
     def read_sensor(self, p):
-        
         #If fifo has space, add the reading
         try:
             adc_reading = self.sensor.read_u16()
@@ -63,53 +65,7 @@ class OledDisplay:
         self.oled_height = 64
         self.oled = SSD1306_I2C(self.oled_width, self.oled_height, self.i2c)
         
-        # Framebuffer size = 128 * 48 // 8 = 768 bytes, x_max = 128, y_max = 48
-        self.framebuffer = framebuf.FrameBuffer(bytearray(128 * 48 // 8), 128, 48, framebuf.MONO_VLSB)
         
-
-# 4. order bandpass biquad filter, using Direct Form II Transposed
-# y[n] = b0*x[n] + b1*x[n-1] + b2*x[n-2] - a1*y[n-1] - a2*y[n-2]
-# coefficients of a and b were calculated using SciPy, check Butterworth_settings.ipynb
-class Butterworth:
-    def __init__(self):
-        # first biquad (b1) coefficients
-        # b0, b1, b2, a0, a1, a2
-        # a0 = 1, so it's an useless variable to keep
-        self.b1b0 = 0.00308602     
-        self.b1b1 =  0.00617203
-        self.b1b2 = 0.00308602
-        self.b1a1= -1.8482141 
-        self.b1a2= 0.86096381   
-        # second biquad (b2) coefficients
-        # b0, b1,b2 a0, a1, a2
-        self.b2b0 = 1
-        self.b2b1 = -2
-        self.b2b2 = 1
-        self.b2a1 = -1.98618458  
-        self.b2a2 = 0.98630016
-        # Keeping track of data
-        self.s1 = 0
-        self.s2 = 0
-        self.s3 = 0
-        self.s4 = 0
-    
-    # The only difference is that this goes through
-    # Two stages of filtering
-    def process(self, x):
-        # x = input, and y = output of function
-        y = (self.b1b0 * x) + self.s1
-        self.s1 = (self.b1b1 * x) - (self.b1a1 * y) + self.s2
-        self.s2 = (self.b1b2 * x) - (self.b1a2 * y)
-        
-        processed = self.second_biquad(y)
-        return processed
-    
-    def second_biquad(self, x):
-        # X = input from Process function
-        y = (self.b2b0 * x) + self.s3
-        self.s3 = (self.b2b1 * x) - (self.b2a1 * y) + self.s4
-        self.s4 = (self.b2b2 * x) - (self.b2a2 * y)
-        return y
         
 class Measurement:
     def __init__(self):
@@ -117,7 +73,11 @@ class Measurement:
         # Necessary oled abilities
         self.oled_unit = OledDisplay()
         self.oled = self.oled_unit.oled
-        self.framebuffer = self.oled_unit.framebuffer
+        # Framebuffer size x = 128, y = 48
+        self.framebuffer = framebuf.FrameBuffer(bytearray(128* 48 // 8), 128, 48, framebuf.MONO_VLSB, 128)
+        self.x = 1
+        self.prev_x = 0
+        self.prev_y = 48
         
         # Input, pin 27
         self.sensor = PulseSensor()
@@ -136,7 +96,6 @@ class Measurement:
         self.peak_index = 0
         self.prev_peak = 0
         self.ibi_buf = []
-        self.ibi_count = 0
         self.ibi_in_ms = 0
 
         
@@ -153,9 +112,36 @@ class Measurement:
         self.height = 0
         
         
-        # butterworth filter
-        self.filter = Butterworth()
+        # Variables for sma
+        self.avg_buf = []
+        self.avg_window = 10
+        
     
+    # SMA, moving average filter
+    def average(self, sample):
+        self.avg_buf.append(sample)
+        if len(self.avg_buf) >= self.avg_window:
+            self.avg_buf.pop(0)
+    
+        return sum(self.avg_buf) / len(self.avg_buf)
+    
+    
+    # For plotting HR on the OLED
+    def plot_hr(self, scaled_signal):
+        print(scaled_signal)
+        print(type(scaled_signal), type(self.prev_x), type(self.prev_y), type(self.x))
+
+        self.framebuffer.line(self.prev_x, self.prev_y,self.x, (48 - scaled_signal), 1)
+        self.prev_x = self.x
+        self.prev_y = 48 - scaled_signal
+        self.x += 1
+        if self.x >= 127:
+            self.x = 0
+            self.prev_x = 0
+            self.framebuffer.fill(0)
+
+        
+        
     # FIXED: Shorter treshold, reseting the buffer delays the beat detection too much        
     # Calculating the treshold and setting min/max values    
     def calc_th(self, sample):
@@ -178,7 +164,7 @@ class Measurement:
     # Peak detect based on two points based on the signal 
     def detect_peak(self, sample):
         # When sample is above high treshold
-        if sample >= self.th_high and not self.above:
+        if sample > self.th_high and not self.above:
             self.above = True
             self.start_time = self.sample_count
             self.first_pass = False
@@ -219,7 +205,6 @@ class Measurement:
             
             # Difference in ms, ibi_in_ms = peak_diff * (1000/250)
             self.ibi_in_ms = peak_diff * 4
-            self.ibi_count += 1
             self.ibi_buf.append(self.ibi_in_ms)
             # ibi & BPM
             self.ibi = self.ibi_in_ms #ms
@@ -233,9 +218,13 @@ class Measurement:
     def scale(self, signal):
         # Preventing division by 0
         if self.height <= 0:
-            return 
-        # Scalar factor 0.02 = signal * 1 / 50
-        scaled = int((signal - self.min_val) / self.height * 100 - 50)
+            return 0
+        # Relative scaling
+        scaled = int(((signal - self.min_val) * 44) // self.height)
+        if scaled >= 44:
+            scaled = 44
+        if scaled <= 0:
+            scaled = 0
         return scaled
         
         
@@ -246,7 +235,7 @@ class Measurement:
                               freq=250,
                               callback=self.sensor.read_sensor)
         
-        # 30 sec measurement perioid
+        # 30 sec measurement period
         # 30 secs * 250 Hz = 7500 samples, in 30 seconds
         countdown = 30 * 250
         
@@ -266,7 +255,7 @@ class Measurement:
                 #print(sample)
             
                 # filtered signal    
-                filtered = self.filter.process(sample)
+                filtered = self.average(sample)
                 # Calculate treshold, from filtered signal
                 self.calc_th(filtered)
                 #print(filtered)
@@ -276,6 +265,18 @@ class Measurement:
                 if self.sample_count >= 500:
                     self.detect_peak(filtered)
                 
-            self.led.update()
+                self.led.update()
+                if self.sample_count % 10 == 0:
+                    scaled_sig = self.scale(filtered)
+                    self.plot_hr(scaled_sig)
+                    self.oled.blit(self.framebuffer, 0, 16)
+                    self.oled.show()
+                
             
-                 
+            
+Measurement().measure()
+gc.collect()
+end_ram = gc.mem_alloc()
+print(end_ram - start_ram)
+print(gc.mem_free())
+
