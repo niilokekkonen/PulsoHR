@@ -7,8 +7,7 @@ from machine import Pin, ADC, I2C
 from ssd1306 import SSD1306_I2C
 from piotimer import Piotimer
 import gc
-gc.collect()
-start_ram = gc.mem_alloc()
+
 
 
 
@@ -59,7 +58,7 @@ class OledDisplay:
         self.i2c = I2C(1,
                        scl=15,
                        sda=14,
-                       freq=400000)
+                       freq=600000)
         
         self.oled_width = 128
         self.oled_height = 64
@@ -75,9 +74,8 @@ class Measurement:
         self.oled = self.oled_unit.oled
         # Framebuffer size x = 128, y = 48
         self.framebuffer = framebuf.FrameBuffer(bytearray(128* 48 // 8), 128, 48, framebuf.MONO_VLSB, 128)
-        self.x = 1
-        self.prev_x = 0
-        self.prev_y = 48
+        self.prev_y = 47
+        self.update_oled = False
         
         # Input, pin 27
         self.sensor = PulseSensor()
@@ -85,110 +83,128 @@ class Measurement:
         # LED Pin 22
         self.led = Led()
         
-        # Buffer for min/max analysis
-        self.buffer = []
-        
         # Maximum and minimum values from Fifo
-        self.min_val = 0
-        self.max_val = (2**16)-1  # 65535
-        
+        self.min_val = 30000
+        self.max_val = 36000 # 65535
+        self.buffer = []
+            
         # For peak analysis
         self.peak_index = 0
         self.prev_peak = 0
-        self.ibi_buf = []
+        self.prev_val = 0
+        # Initializing ibi_buf, to store it in a single memory block
+        # 30 sec measurement, max hr = 220, maximum amount of peaks in 30 seconds = 220 / 2 = 110
+        self.ibi_buf = [0] * 120
+        self.peak_count = 0
         self.ibi_in_ms = 0
+        self.ibi_sum = 0
+        # Placeholders
+        self.bpm = 0
+        self.avg_ibi = 0
 
         
         # For peak detection
-        self.above = False
+        self.up = False
         self.sample_count = 0
         # Variable to check if the signal passes the top line for the first
-        self.first_pass = False
+        self.passed = False
         self.hr_cooldown = 0
         
         # placeholder variables to prevent errors
         self.th_high = 0
         self.th_low = 0
-        self.height = 0
+        self.height = 35500 
         
         
-        # Variables for sma
-        self.avg_buf = []
+        # Fifo for calculating average
+        self.avg_buf = Fifo(11, 'i')
+        self.current_sum = 0
         self.avg_window = 10
+        self.buf_count = 0
+
         
     
     # SMA, moving average filter
     def average(self, sample):
-        self.avg_buf.append(sample)
-        if len(self.avg_buf) >= self.avg_window:
-            self.avg_buf.pop(0)
-    
-        return sum(self.avg_buf) / len(self.avg_buf)
-    
+        # Adding sample into running sum
+        self.current_sum += sample
+        # if fifo has space, place sample
+        try:
+            self.avg_buf.put(sample)
+            self.buf_count += 1
+        # if fifo is full, remove sample from fifo and average
+        except RuntimeError:
+            value = self.avg_buf.get()
+            self.current_sum -= value # substract the sample that leaves the fifo
+            self.avg_buf.put(sample)
+        if self.buf_count >= self.avg_window:
+            self.buf_count = 10 # MAX window size
+        return self.current_sum // self.buf_count
+        
+
     
     # For plotting HR on the OLED
     def plot_hr(self, scaled_signal):
-        print(scaled_signal)
-        print(type(scaled_signal), type(self.prev_x), type(self.prev_y), type(self.x))
+        # Scrolling to the left
+        self.framebuffer.scroll(-1, 0)
+        # Refreshing 'ghost' data
+        self.framebuffer.line(127, 0, 127, 47, 0)
+        
+        self.new_y = int(47 - scaled_signal)
+        # Drawing the signal
+        self.framebuffer.line(126, self.prev_y, 127, self.new_y, 1)
 
-        self.framebuffer.line(self.prev_x, self.prev_y,self.x, (48 - scaled_signal), 1)
-        self.prev_x = self.x
-        self.prev_y = 48 - scaled_signal
-        self.x += 1
-        if self.x >= 127:
-            self.x = 0
-            self.prev_x = 0
-            self.framebuffer.fill(0)
+        self.prev_y = self.new_y
+        
 
         
         
-    # FIXED: Shorter treshold, reseting the buffer delays the beat detection too much        
-    # Calculating the treshold and setting min/max values    
+       
+    # Calculating the treshold and setting min/max values
+    # Once every 2 seconds
     def calc_th(self, sample):
         self.buffer.append(sample)
-        # Calculating the treshold every second of data
-        if len(self.buffer) >= 250:
-            self.max_val = max(self.buffer)
+        if len(self.buffer) >= 500:
             self.min_val = min(self.buffer)
+            self.max_val = max(self.buffer)
             self.buffer = []
-            
-            mid = (self.max_val + self.min_val) / 2
+            mid = (self.max_val + self.min_val) // 2
             self.height = self.max_val - self.min_val
-            
-            # High treshold, middle + 40% of height
-            self.th_high = mid + 0.4 * self.height
-            # Low treshold, middle - 10% of height 
-            self.th_low = mid - 0.10 * self.height
+            if self.height != 0:    
+                # High treshold, middle + 30% of height
+                self.th_high = mid + 0.3 * self.height
+                # Low treshold, middle - 15% of height
+                self.th_low = mid - 0.15 * self.height
             
     
-    # Peak detect based on two points based on the signal 
+    # Peak detect based on two points based on the signal
+    # prev = sample - 1, cur = sample
     def detect_peak(self, sample):
-        # When sample is above high treshold
-        if sample > self.th_high and not self.above:
-            self.above = True
-            self.start_time = self.sample_count
-            self.first_pass = False
-       
-        # When the sample goes below treshold, the peak is in between
-        if sample < self.th_high and not self.first_pass and self.above:
-            self.end_time = self.sample_count
-            self.first_pass = True # Passed the high treshold.
-           
+        # Start the algorithm when the signal starts rising
+        if self.prev_val < sample:
+            self.up = True
+        # Turn point, peak found
+        elif self.prev_val > sample:
+            # When sample is above high treshold
+            if sample > self.th_high and self.up and not self.passed:
+                # Peak is one value behind the current sample
+                self.precise_peak = self.sample_count - 1
+                self.passed = True # Starting to pass the high treshold
+               
         # When going below treshold, the peak is recognized as a real peak
-        if sample <= self.th_low and self.first_pass and self.above:
-            self.above = False
-            self.first_pass = False
+        if sample <= self.th_low and self.passed and self.up:
+            self.up = False
+            self.passed = False # Starting the low threshold, reset high threshold 'lock'
             if self.sample_count >= self.hr_cooldown:
-                self.pulse_width = self.end_time - self.start_time
-                # The peak is almost a parabola, so the peak is between treshold points
-                # Due to the parabolas symmetrical nature
-                self.peak_index = self.start_time + (self.pulse_width / 2)
+                self.peak_index = self.precise_peak
                 # Setting the new cooldown
-                self.hr_cooldown = self.sample_count + 50 # 200ms Debounce
+                self.hr_cooldown = self.sample_count + 50 # 50 * 4ms = 200ms Debounce
                 self.led.blinky()
                 #print(self.peak_index)
                 self.calc_hr(self.peak_index)
-
+        # Updating the previous value        
+        self.prev_val = sample
+      
 
             
         
@@ -205,13 +221,23 @@ class Measurement:
             
             # Difference in ms, ibi_in_ms = peak_diff * (1000/250)
             self.ibi_in_ms = peak_diff * 4
-            self.ibi_buf.append(self.ibi_in_ms)
-            # ibi & BPM
-            self.ibi = self.ibi_in_ms #ms
-            self.bpm = 60000 / self.ibi
-            
-            #print(self.bpm, self.ibi)
-            self.prev_peak = cur_peak        
+            # Not accepting beats between 300 ms gap and 1714 ms gap
+            # 300 ms = 200 BPM and 1714 = 35 BPM
+            if 300 <= self.ibi_in_ms <= 1714:
+                self.ibi_buf[self.peak_count] = self.ibi_in_ms
+                self.peak_count += 1
+                self.ibi_sum += self.ibi_in_ms
+                if self.peak_count >= 120:
+                    self.peak_count = 0
+                    self.ibi_sum = 0
+                # preventing division by zero
+                if self.peak_count > 0:
+                    # ibi & BPM
+                    self.avg_ibi = self.ibi_sum // self.peak_count #ms
+                    self.bpm = 60000 // self.avg_ibi
+                
+            # Updating the previous peak
+            self.prev_peak = cur_peak
 
                 
     # Scale the signal for plotting        
@@ -220,7 +246,7 @@ class Measurement:
         if self.height <= 0:
             return 0
         # Relative scaling
-        scaled = int(((signal - self.min_val) * 44) // self.height)
+        scaled = ((signal - self.min_val) * 44) / self.height
         if scaled >= 44:
             scaled = 44
         if scaled <= 0:
@@ -259,24 +285,43 @@ class Measurement:
                 # Calculate treshold, from filtered signal
                 self.calc_th(filtered)
                 #print(filtered)
-                
-                # Detecting peaks after 2 seconds of data has passed.
+                # Detecting peaks after 1 second of data has passed.
                 # Treshold is stable
-                if self.sample_count >= 500:
+                if self.sample_count >= 250:
                     self.detect_peak(filtered)
                 
+                # Update the led every 60 ms, to only show peaks
                 self.led.update()
-                if self.sample_count % 10 == 0:
+                if self.sample_count % 6 == 0: # Updating the framebuffer every 6 samples
                     scaled_sig = self.scale(filtered)
                     self.plot_hr(scaled_sig)
-                    self.oled.blit(self.framebuffer, 0, 16)
-                    self.oled.show()
-                
+                    
+                # Updating oled 20 times a second (250/50) 
+                if self.sample_count % 50 == 0:
+                    self.update_oled = True
+                    # Free the garbage every 50 samples just in case
+                    gc.collect()
+                    
+            if self.update_oled:
+                self.oled.fill_rect(0, 0, 128, 16, 0)
+                self.oled.text(f"HR {self.bpm:.0f}", 0, 0, 1)
+                self.oled.blit(self.framebuffer, 0, 16)
+                self.oled.show()
+                self.update_oled = False
+            
+                    
             
             
 Measurement().measure()
-gc.collect()
-end_ram = gc.mem_alloc()
-print(end_ram - start_ram)
-print(gc.mem_free())
+gc.collect() # Collects garbage
 
+
+
+
+# For checking how much memory is free/used
+# Insert into the loop for a while
+# micropython.mem_info(1), More indepth memory usage, max_block size 
+# How much is free
+# print(gc.mem_free())
+# How much is being used
+# print(gc.mem_alloc())
