@@ -15,7 +15,7 @@ class Bandpass:
         self.s1 = 0
         self.s2 = 0
         
-    # Using the substract equation
+    # Using the difference equation
     # x = signal, 
     def process(self, x):
         y = (self.b0 * x) + self.s1
