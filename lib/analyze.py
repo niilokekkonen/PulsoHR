@@ -24,17 +24,19 @@ class Analysis:
         for i in range(1, self.ibi_count):
             sum_of_diff += (self.ibi_buff[i] - self.ibi_buff[i-1])**2
         # Mean of the squared differences
-        diff_sq_mean = sum_of_diff / self.ibi_count
+        diff_sq_mean = sum_of_diff / (self.ibi_count - 1)
         # root of mean squared differences 
         self.rmssd = diff_sq_mean**0.5
         return self.rmssd
         
    
     def calc_sdnn(self):
-        variance = 0
-        for x in self.ibi_buff:
-            if x > 0:
-               variance += (x - self.mean_ppi)**2 / self.ibi_count - 1
+        squared_sum = 0
+        for x in range(self.ibi_count):
+            x = self.ibi_buff[x]
+            squared_sum += (x - self.mean_ppi)**2
+        # Divided variance       
+        variance = squared_sum / (self.ibi_count - 1)
                
         # SDNN Standard Deviation of NN intervals
         self.sdnn = variance**0.5

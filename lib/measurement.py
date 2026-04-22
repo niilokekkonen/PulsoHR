@@ -3,9 +3,9 @@ micropython.alloc_emergency_exception_buf(200)
 
 from fifo import Fifo
 import time, framebuf
-from machine import Pin, ADC, I2C
-from ssd1306 import SSD1306_I2C
+from machine import Pin, ADC
 from piotimer import Piotimer
+from oled_obj import OledDisplay 
 import gc
 
 
@@ -52,18 +52,6 @@ class Led:
     def off(self):
         self.led.off()
            
-# Initializing the oled display and framebuffer           
-class OledDisplay:
-    def __init__(self):
-        self.i2c = I2C(1,
-                       scl=15,
-                       sda=14,
-                       freq=600000)
-        
-        self.oled_width = 128
-        self.oled_height = 64
-        self.oled = SSD1306_I2C(self.oled_width, self.oled_height, self.i2c)
-        
         
 # Class that controls the measurement
 class Measurement:
@@ -72,7 +60,8 @@ class Measurement:
         # Necessary oled abilities
         self.oled = oled
         # Framebuffer size x = 128, y = 48
-        self.framebuffer = framebuf.FrameBuffer(bytearray(128* 48 // 8), 128, 48, framebuf.MONO_VLSB, 128)
+        # Bytearray size = 768 bytes
+        self.framebuffer = framebuf.FrameBuffer(bytearray(128 * 48 // 8), 128, 48, framebuf.MONO_VLSB, 128)
         self.prev_y = 47
         self.update_oled = False
         
