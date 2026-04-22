@@ -161,7 +161,7 @@ class Measurement:
     # Once every 2 seconds
     def calc_th(self, sample):
         self.buffer.append(sample)
-        if len(self.buffer) >= 500:
+        if len(self.buffer) >= 250:
             self.min_val = min(self.buffer)
             self.max_val = max(self.buffer)
             self.buffer = []

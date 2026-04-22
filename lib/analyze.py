@@ -34,7 +34,7 @@ class Analysis:
         variance = 0
         for x in self.ibi_buff:
             if x > 0:
-               variance += (x-self.mean_ppi)**2 / self.ibi_count - 1
+               variance += (x - self.mean_ppi)**2 / self.ibi_count - 1
                
         # SDNN Standard Deviation of NN intervals
         self.sdnn = variance**0.5
