@@ -24,7 +24,7 @@ class Analysis:
         for i in range(1, self.ibi_count):
             sum_of_diff += (self.ibi_buff[i] - self.ibi_buff[i-1])**2
         # Mean of the squared differences
-        diff_sq_mean = sum_of_diff / (self.ibi_count - 1)
+        diff_sq_mean = sum_of_diff // (self.ibi_count - 1)
         # root of mean squared differences 
         self.rmssd = diff_sq_mean**0.5
         return self.rmssd
@@ -36,13 +36,16 @@ class Analysis:
             x = self.ibi_buff[x]
             squared_sum += (x - self.mean_ppi)**2
         # Divided variance       
-        variance = squared_sum / (self.ibi_count - 1)
+        variance = squared_sum // (self.ibi_count - 1)
                
         # SDNN Standard Deviation of NN intervals
         self.sdnn = variance**0.5
         return self.sdnn
 
 
+
+
+""" FOR SAFE KEEPING
 oled = OledDisplay().oled
 m = Measurement(oled)
 m.measure()
@@ -55,3 +58,4 @@ print(mean_ibi)
 test = Analysis(ibi_buf, ibi_count, bpm, mean_ibi)
 print(test.calc_rmssd())
 print(test.calc_sdnn())
+"""
