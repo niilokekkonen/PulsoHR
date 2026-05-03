@@ -1,9 +1,13 @@
 from lib.KNOB import knob
 from lib.MENU import menu_loader
+from lib.start_measure import StartMeasurement
 import time
+
 
 Knob = knob(10, 11, 12)
 menu = menu_loader(14, 15)
+
+measurement_obj = StartMeasurement(Knob, menu.display)
 
 conf_f = open("/config/pulsohr_settings", "rb")
 settings = conf_f.read()
