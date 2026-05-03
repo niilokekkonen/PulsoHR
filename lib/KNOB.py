@@ -51,6 +51,29 @@ class knob:
         else:
             return False
         
+    def is_not_pressed(self) -> bool:
+        """
+        Returns True if RotSW is relesed.
+        """
+
+        if (self.rotSW.value() == 1):
+            return True
+        else:
+            return False
+        
+    def in_out(self) -> bool:
+        """
+        Returns True when RotSW is pressed and released
+
+        """
+
+        if (self.is_pressed()):
+            while(not self.is_not_pressed()):
+                None
+            return True
+        else:
+            return False
+        
     def refresh_state(self):
         """
         Refreshes state of the rotary knob
