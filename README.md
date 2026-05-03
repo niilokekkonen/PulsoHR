@@ -1,6 +1,6 @@
 # PulsoHR
 
-# This project is an implementation of a peak detection algorithm and programming of a Raspberry Pi Pico W, Oled display, Crowtail Pulse sensor v2.0 and Rotary knob
+## This project is an implementation of a peak detection algorithm and programming of a Raspberry Pi Pico W, Oled display, Crowtail Pulse sensor v2.0 and Rotary knob
 
 # Hardware Requirements
 - Raspberry Pi Pico W or similar microcontroller
@@ -9,5 +9,5 @@
 - Rotary knob
 
 
-## Software Requirements
+# Software Requirements
 * [PulsoHR_Firmware](https://github.com/hylsy4/PulsoHR)
