@@ -2,20 +2,22 @@ from measurement import Measurement
 from oled_obj import OledDisplay
 from analyze import Analysis
 from data_loader import load_data
-import micropython
+import micropython, gc
 
-from KNOB import knob
+from lib.KNOB import knob
 
 import framebuf, ujson, utime
 from machine import Pin
-
-
+_sw1_pin = const(8)
+_rotA = const(10)
+_rotB = const(11)
+_rotSW = const(12)
 
 
 class StartMeasurement:
-    def __init__(self, rot, button_pin=8):
+    def __init__(self, rot, oled, button_pin=_sw1_pin):
         # Making instances of objects
-        self.oled = OledDisplay().oled
+        self.oled = oled
         self.measurement = Measurement(self.oled)
         self.rotary = rot
         self.btn = Pin(button_pin, Pin.IN, Pin.PULL_UP)
@@ -36,7 +38,7 @@ class StartMeasurement:
             self.oled.text("FINGER ON", x, y + 10, colour)
             self.oled.text("ON THE SENSOR",x, y + 20, colour)
             self.oled.text("THEN PRESS ROT", x, y + 30, colour)
-            self.oled.text("SW1 for menu", x, y + 40, colour)
+            self.oled.text("sw1 FOR MENU", x, y + 40, colour)
             self.oled.show()
             if self.rotary.is_pressed():
                 self.oled.fill(0)
@@ -48,20 +50,18 @@ class StartMeasurement:
                 analyse_obj.calc_rmssd()
                 analyse_obj.calc_sdnn()
                 self.oled.show()
-                micropython.mem_info(1)
                 self.save_measurement(analyse_obj)
             elif self.btn() == 0:
                 print(self.btn())
-               # micropython.mem_info(1)
                 break
-                
-                
-                
-            
+        micropython.mem_info(1)
+        
                 
     # Save data to a file
     def save_measurement(self, analysis_object):
+        gc.collect() # Collecting garbage to be sure
         data_list = load_data()
+        micropython.mem_info(1)
         
         # Keeping only the last 3 measurements in JSON file
         if len(data_list) > 3:
@@ -85,7 +85,13 @@ class StartMeasurement:
             print('Failed to save measurement data', save_error)
             
         self.last_measurement = {}
-    
-                
-start_obj = StartMeasurement(rot=knob(10, 11, 12))
+oled = OledDisplay().oled                
+start_obj = StartMeasurement(rot=knob(_rotA, _rotB, _rotSW), oled=oled)
 play = start_obj.start_measurement()
+
+"""
+EXAMPLE OF USAGE!
+oled = OledDisplay().oled                
+start_obj = StartMeasurement(rot=knob(_rotA, _rotB, _rotSW), oled=oled)
+play = start_obj.start_measurement()
+"""
