@@ -249,17 +249,18 @@ class Measurement:
                     self.ibi_buff.append(ibi_in_ms)
                     self.ibi_sum += ibi_in_ms
                     self.ibi_count += 1
-                    # Keeping the last 30 samples,
-                    if self.ibi_count > _IBI_WINDOW:
-                        ibi_index = len(self.ibi_buff) - 31
-                        self.ibi_sum -= self.ibi_buff[ibi_index]
-                        self.ibi_count = _IBI_WINDOW
-                    # preventing division by zero
-                    if self.ibi_count > 0:
-                        # ibi & BPM
-                        self.avg_ibi = self.ibi_sum // self.ibi_count #ms
-                        self.bpm = _IBI_FACTOR // self.avg_ibi
-                    self.prev_ibi = ibi_in_ms
+                    
+                # Keeping the last 30 samples, in the printed BPM value
+                if self.ibi_count > _IBI_WINDOW:
+                    ibi_index = len(self.ibi_buff) - 31
+                    self.ibi_sum -= self.ibi_buff[ibi_index]
+                    self.ibi_count = _IBI_WINDOW
+                # preventing division by zero
+                if self.ibi_count > 0:
+                    # ibi & BPM
+                    self.avg_ibi = self.ibi_sum // self.ibi_count #ms
+                    self.bpm = _IBI_FACTOR // self.avg_ibi
+                self.prev_ibi = ibi_in_ms
         
             # Updating the previous peak
             self.prev_peak = cur_peak
@@ -322,7 +323,7 @@ class Measurement:
                 # Treshold is stable
                 if self.sample_count >= 250:
                     cur_peak = self.peakDetector.detect_peak(filtered, self.sample_count, self.led)
-            
+               
                     # Calculate heart_rate     
                     self.calc_hr(cur_peak)
                 

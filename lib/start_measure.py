@@ -40,7 +40,7 @@ class StartMeasurement:
             self.oled.text("FINGER ON", x, y + 10, colour)
             self.oled.text("ON THE SENSOR",x, y + 20, colour)
             self.oled.text("THEN PRESS ROT", x, y + 30, colour)
-            self.oled.text("sw1 FOR MENU", x, y + 40, colour)
+            self.oled.text("sw1 FOR MENU", x, y + 50, colour)
             self.oled.show()
             if self.rotary.is_pressed():
                 self.oled.fill(0)
@@ -49,45 +49,46 @@ class StartMeasurement:
                 self.measurement.measure(self.btn2)
                 self.oled.fill(0)
                 analyse_obj = Analysis(self.measurement.ibi_buff, self.measurement.ibi_count, self.measurement.bpm, self.measurement.avg_ibi)
-                analyse_obj.calc_rmssd()
+                analyse_obj.calc_rmssd() # HRV analysis
                 analyse_obj.calc_sdnn()
+                self.oled.text(f'mean_bpm:{analyse_obj.bpm}', x, y, colour)
+                self.oled.text(f'mean_ppi:{analyse_obj.mean_ppi}', x, y+10, colour)
+                self.oled.text(f'rmssd:{analyse_obj.rmssd}', x, y +20, colour) # Show results
+                self.oled.text(f'sdnn:{analyse_obj.sdnn}', x, y+30, colour)
                 self.oled.show()
-                self.save_measurement(analyse_obj)
+                self.send_measurement(analyse_obj) # Save the measurement to file
             elif self.btn1() == 0:
                 self.measuring = False
                 break
         
     # Save data to a file
-    def save_measurement(self, analysis_object):
+    def send_measurement(self, analysis_object):
         gc.collect() # Collecting garbage to be sure
-        data_list = load_data()
-        micropython.mem_info(1)
-        
-        # Keeping only the last 3 measurements in JSON file
-        if len(data_list) > 3:
-            data_list.pop(0)
     
         # Placing values into dictionary
         self.last_measurement['timestamp'] = utime.time()
         self.last_measurement['data'] = analysis_object.ibi_buff
         self.last_measurement['type'] = 'RRI'
-        self.last_measurement['bpm'] = analysis_object.bpm
-        self.last_measurement['mean_ppi'] = analysis_object.mean_ppi
-        self.last_measurement['rmssd'] = analysis_object.rmssd
-        self.last_measurement['sdnn'] = analysis_object.sdnn
-        data_list.append(self.last_measurement)
         try:
             with open('data.json', 'w') as save_file:
-                ujson.dump(data_list, save_file)
+                ujson.dump(self.last_measurement, save_file)
                 print('data saved succesfully')
                 
         except Exception as save_error:
-            print('Failed to save measurement data', save_error)
+            print('Failed to save measured data', save_error)
             
+        return self.last_measurement # Sending data for further analysis (Kubios)
+        
         self.last_measurement = {}
-oled = OledDisplay().oled                
-start_obj = StartMeasurement(rot=knob(_rotA, _rotB, _rotSW), oled=oled)
-play = start_obj.start_measurement()
+
+# Start measurement
+def start_measure():
+    oled = OledDisplay().oled                
+    start_obj = StartMeasurement(rot=knob(_rotA, _rotB, _rotSW), oled=oled)
+    play = start_obj.start_measurement()
+    
+
+start_measure()
 
 """
 EXAMPLE OF USAGE!
