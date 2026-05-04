@@ -1,7 +1,6 @@
 from measurement import Measurement
 from oled_obj import OledDisplay
 from analyze import Analysis
-from data_loader import load_data
 import micropython, gc
 
 from lib.KNOB import knob
@@ -46,8 +45,10 @@ class StartMeasurement:
                 self.oled.fill(0)
                 self.measuring = True
                 self.oled.show()
-                self.measurement.measure(self.btn2)
+                returned = self.measurement.measure(self.btn2)
                 self.oled.fill(0)
+                if returned == 2:
+                    break
                 analyse_obj = Analysis(self.measurement.ibi_buff, self.measurement.ibi_count, self.measurement.bpm, self.measurement.avg_ibi)
                 analyse_obj.calc_rmssd() # HRV analysis
                 analyse_obj.calc_sdnn()
@@ -88,9 +89,4 @@ def start_measure():
     play = start_obj.start_measurement()
 
 
-"""
-EXAMPLE OF USAGE!
-oled = OledDisplay().oled                
-start_obj = StartMeasurement(rot=knob(_rotA, _rotB, _rotSW), oled=oled)
-play = start_obj.start_measurement()
-"""
+#start_measure()
