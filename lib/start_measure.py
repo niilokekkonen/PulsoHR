@@ -9,6 +9,7 @@ from lib.KNOB import knob
 import framebuf, ujson, utime
 from machine import Pin
 _sw1_pin = const(8)
+_sw0_pin = const(9)
 _rotA = const(10)
 _rotB = const(11)
 _rotSW = const(12)
@@ -20,7 +21,8 @@ class StartMeasurement:
         self.oled = oled
         self.measurement = Measurement(self.oled)
         self.rotary = rot
-        self.btn = Pin(button_pin, Pin.IN, Pin.PULL_UP)
+        self.btn1 = Pin(button_pin, Pin.IN, Pin.PULL_UP)
+        self.btn2 = Pin(_sw0_pin, Pin.IN, Pin.PULL_UP)
 
         self.measuring = False
         
@@ -44,15 +46,14 @@ class StartMeasurement:
                 self.oled.fill(0)
                 self.measuring = True
                 self.oled.show()
-                self.measurement.measure(self.btn)
+                self.measurement.measure(self.btn2)
                 self.oled.fill(0)
-                self.measuring = False
                 analyse_obj = Analysis(self.measurement.ibi_buff, self.measurement.ibi_count, self.measurement.bpm, self.measurement.avg_ibi)
                 analyse_obj.calc_rmssd()
                 analyse_obj.calc_sdnn()
                 self.oled.show()
                 self.save_measurement(analyse_obj)
-            elif self.btn() == 0:
+            elif self.btn1() == 0:
                 self.measuring = False
                 break
         

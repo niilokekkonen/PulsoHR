@@ -23,11 +23,15 @@ class Analysis:
         sum_of_diff = 0
         for i in range(1, self.ibi_count):
             sum_of_diff += (self.ibi_buff[i] - self.ibi_buff[i-1])**2
-        # Mean of the squared differences
-        diff_sq_mean = sum_of_diff // (self.ibi_count - 1)
-        # root of mean squared differences 
-        self.rmssd = diff_sq_mean**0.5
-        return self.rmssd
+            
+        if (self.ibi_count - 1) == 0:
+            return 0
+        else:
+            # Mean of the squared differences
+            diff_sq_mean = sum_of_diff // (self.ibi_count - 1)
+            # root of mean squared differences 
+            self.rmssd = diff_sq_mean**0.5
+            return self.rmssd
         
    
     def calc_sdnn(self):
@@ -35,12 +39,15 @@ class Analysis:
         for x in range(self.ibi_count):
             x = self.ibi_buff[x]
             squared_sum += (x - self.mean_ppi)**2
-        # Divided variance       
-        variance = squared_sum // (self.ibi_count - 1)
-               
-        # SDNN Standard Deviation of NN intervals
-        self.sdnn = variance**0.5
-        return self.sdnn
+        # Divided variance
+        if (self.ibi_count - 1) == 0:
+            return 0
+        else:
+            variance = squared_sum // (self.ibi_count - 1)
+                   
+            # SDNN Standard Deviation of NN intervals
+            self.sdnn = variance**0.5
+            return self.sdnn
 
 
 
