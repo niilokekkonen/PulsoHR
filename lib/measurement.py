@@ -142,7 +142,7 @@ class PeakDetector:
             # Threshold = middle + high/low offset
             self.th_high = m0 + high_offset
             self.th_low = m0 + low_offset
-            # Reset height for new round
+            # Reset values for new round
             self.temp_min = _ADC_MAX
             self.temp_max = 0
             self.th_count = 0
@@ -227,11 +227,9 @@ class Measurement:
 
     # To calculate IBI and BPM
     def calc_hr(self, cur_peak):
-        
         if self.prev_peak == 0:
             self.prev_peak = cur_peak
             return
-        
         if cur_peak > 0:
             # peak difference in samples
             peak_diff = cur_peak - self.prev_peak
@@ -281,7 +279,7 @@ class Measurement:
         
         
     # Method to process signal and control measurement    
-    def measure(self):
+    def measure(self, button):
         # Timer for heartbeat measurement
         self.timer = Piotimer(mode=Piotimer.PERIODIC,
                               freq=_SAMPLING_FREQ,
@@ -292,6 +290,13 @@ class Measurement:
         time_left = _MEASUREMENT_SIZE
         countdown = _MEASUREMENT_SIZE * _SAMPLING_FREQ
         while True:
+            
+            # Measurement can be interrupted
+            if button.value() == 0:
+                self.timer.deinit()
+                self.led.off()
+                self.oled.fill(0)
+                break
             
             # If 7500 samples have been passed, 30 seconds of measurement is complete
             if self.sample_count >= countdown:

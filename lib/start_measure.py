@@ -44,19 +44,18 @@ class StartMeasurement:
                 self.oled.fill(0)
                 self.measuring = True
                 self.oled.show()
-                self.measurement.measure()
+                self.measurement.measure(self.btn)
                 self.oled.fill(0)
+                self.measuring = False
                 analyse_obj = Analysis(self.measurement.ibi_buff, self.measurement.ibi_count, self.measurement.bpm, self.measurement.avg_ibi)
                 analyse_obj.calc_rmssd()
                 analyse_obj.calc_sdnn()
                 self.oled.show()
                 self.save_measurement(analyse_obj)
             elif self.btn() == 0:
-                print(self.btn())
+                self.measuring = False
                 break
-        micropython.mem_info(1)
         
-                
     # Save data to a file
     def save_measurement(self, analysis_object):
         gc.collect() # Collecting garbage to be sure
