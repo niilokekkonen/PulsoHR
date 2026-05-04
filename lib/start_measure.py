@@ -85,9 +85,11 @@ class StartMeasurement:
             print('Failed to save measurement data', save_error)
             
         self.last_measurement = {}
-oled = OledDisplay().oled                
-start_obj = StartMeasurement(rot=knob(_rotA, _rotB, _rotSW), oled=oled)
-play = start_obj.start_measurement()
+
+def start_measure():
+    oled = OledDisplay().oled                
+    start_obj = StartMeasurement(rot=knob(_rotA, _rotB, _rotSW), oled=oled)
+    play = start_obj.start_measurement()
 
 """
 EXAMPLE OF USAGE!
