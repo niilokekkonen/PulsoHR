@@ -297,7 +297,7 @@ class Measurement:
                 self.timer.deinit()
                 self.led.off()
                 self.oled.fill(0)
-                break
+                return 2
             
             # If 7500 samples have been passed, 30 seconds of measurement is complete
             if self.sample_count >= countdown:
