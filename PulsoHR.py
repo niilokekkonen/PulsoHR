@@ -57,6 +57,7 @@ while True:
                 selected = 0
                 dr = (0, 4)
                 logo = True
+                menu.draw_menus(current_menu, selected, dr, logo) 
                 
             elif (current_menu == main_menu):
 
@@ -65,7 +66,9 @@ while True:
                 while(Knob.is_pressed()):
                     None
                 start_measure()
-                measurement_obj = StartMeasurement(Knob, menu.display)  
+                measurement_obj = StartMeasurement(Knob, menu.display)
+                while(not Knob.is_pressed()):
+                    None
                 menu.draw_menus(current_menu, selected, dr, logo) 
 
         if (selected == 1):
