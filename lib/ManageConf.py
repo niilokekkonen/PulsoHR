@@ -1,5 +1,5 @@
-def load():
-    conf_f = open("/config/pulsohr_settings", "rb")
+def load(user):
+    conf_f = open(f"/users/{user}/pulsohr_settings", "rb")
     settings = conf_f.read()
     conf_f.close()
 
@@ -10,9 +10,9 @@ def load():
 
     return (theme, scrolldir, scrollspd, contrast)
 
-def save(theme, scrolldir, scrollspd, contrast):
+def save(theme, scrolldir, scrollspd, contrast, user):
     byte0 = (theme << 7) | (scrolldir << 6) | (scrollspd & 0x0F)
     byte1 = contrast & 0xFF
-    with open("/config/pulsohr_settings", "wb") as f:
+    with open(f"/users/{user}/pulsohr_settings", "wb") as f:
         f.write(bytes([byte0, byte1]))
     
