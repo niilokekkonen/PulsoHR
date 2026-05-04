@@ -37,6 +37,74 @@ class menu_loader:
         self.display.blit(self.arrow_buffer_down, int((max_lenght - 8)/2), start, 1 if DisplayRange[1] == len(Menus) else 0)
         self.display.show()
 
+    def draw_settings_menu(self, Menus, Selected, DisplayRange, Values):
+        max_lenght = 114
+        start = 4
+        self.display.fill(0)
+        self.display.blit(self.arrow_buffer_up, int((max_lenght - 8)/2), 0, 1 if DisplayRange[0] == 0 else 0)
+        for i in range(DisplayRange[0], DisplayRange[1]):
+            if Menus[i][1] == "BUTTON":
+                if Selected == i:
+                    self.display.text("<", max_lenght + 7, start + 3, 1)
+                    self.display.fill_rect(0, start, max_lenght + 6, 13, 1)
+                    self.display.text(Menus[i][0], int((max_lenght - (len(Menus[i][0]) * 8)) / 2) + 3, start + 3, 0)
+                else:
+                    self.display.rect(0, start, max_lenght + 6, 13, 1)
+                    self.display.text(Menus[i][0], int((max_lenght - (len(Menus[i][0]) * 8)) / 2) + 3, start + 3, 1)
+            elif Menus[i][1] == "BOOL":
+                if Selected == i:
+                    self.display.text("<", max_lenght + 7, start + 3, 1)
+                    self.display.fill_rect(0, start, max_lenght + 6, 13, 1)
+                    self.display.text(Menus[i][0], 3, start + 3, 0)
+                    self.display.fill_rect(86, start + 1, max_lenght - 81, 11, 0)
+
+                else:
+                    self.display.rect(0, start, max_lenght + 6, 13, 1)
+                    self.display.text(Menus[i][0], 3, start + 3, 1)
+                    self.display.rect(85, start, max_lenght - 79, 13, 1)
+                if Values[i]:
+                    self.display.fill_rect(94, start + 2, 17, 9, 1)
+                    self.display.fill_rect(104, start + 4, 5, 5, 0)
+                else:
+                    self.display.rect(94, start + 2, 17, 9, 1)
+                    self.display.fill_rect(96, start + 4, 5, 5, 1)
+            elif Menus[i][1] == "SLIDE_256":
+                if Selected == i:
+                    self.display.text("<", max_lenght + 7, start + 3, 1)
+                    self.display.fill_rect(0, start, max_lenght + 6, 13, 1)
+                    self.display.text(Menus[i][0], 3, start + 3, 0)
+                    self.display.fill_rect(86, start + 1, max_lenght - 81, 11, 0)
+                else:
+                    self.display.rect(0, start, max_lenght + 6, 13, 1)
+                    self.display.text(Menus[i][0], 3, start + 3, 1)
+                    self.display.rect(85, start, max_lenght - 79, 13, 1)
+                self.display.rect(92, start + 3, 21, 7, 1)
+                self.display.fill_rect(93, start + 4, int(Values[i] / 255 * 19), 5, 1)
+                
+            elif Menus[i][1] == "SLIDE_16":
+                if Selected == i:
+                    self.display.text("<", max_lenght + 7, start + 3, 1)
+                    self.display.fill_rect(0, start, max_lenght + 6, 13, 1)
+                    self.display.text(Menus[i][0], 3, start + 3, 0)
+                    self.display.fill_rect(86, start + 1, max_lenght - 81, 11, 0)
+
+                else:
+                    self.display.rect(0, start, max_lenght + 6, 13, 1)
+                    self.display.text(Menus[i][0], 3, start + 3, 1)
+                    self.display.rect(85, start, max_lenght - 79, 13, 1)
+                self.display.rect(92, start + 3, 21, 7, 1)
+                self.display.fill_rect(93, start + 4, int(Values[i] / 15 * 19), 5, 1)
+            start += 14
+        self.display.blit(self.arrow_buffer_down, int((max_lenght - 8)/2), start, 1 if DisplayRange[1] == len(Menus) else 0)
+        self.display.show()
+    
+    def draw_slider_menu(self, Name, Value, Type):
+        self.display.fill_rect(10, 10, 107, 44, 0)
+        self.display.rect(10, 10, 107, 44, 1)
+        self.display.text(Name, 15 + int((12 - len(Name)) / 2 * 8) , 15, 1)
+        self.display.rect(20, 35, 87, 10, 1)
+        self.display.fill_rect(21, 36, int(Value / (255 if Type == "SLIDE_256" else 15) * 85), 8, 1)
+        self.display.show()
     
 
 
