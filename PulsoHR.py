@@ -1,22 +1,13 @@
 from lib.KNOB import knob
 from lib.MENU import menu_loader
-from lib.start_measure import StartMeasurement
+from lib.start_measure import start_measure, StartMeasurement
 import time
-
+import lib.ManageConf as MC
 
 Knob = knob(10, 11, 12)
 menu = menu_loader(14, 15)
 
-measurement_obj = StartMeasurement(Knob, menu.display)
-
-conf_f = open("/config/pulsohr_settings", "rb")
-settings = conf_f.read()
-conf_f.close()
-
-theme = (settings[0] & 0x80) >> 7
-scrolldir = (settings[0] & 0x40) >> 6
-scrollspd = (settings[0] & 0x0F)
-contrast = settings[1]
+(theme, scrolldir, scrollspd, contrast) = MC.load()
 
 menu.display.invert(not theme)
 
@@ -56,15 +47,17 @@ while True:
     if (x_press):
         if (selected == 0):
             if (current_menu == settings_menu):
-                byte0 = (theme << 7) | (scrolldir << 6) | (scrollspd & 0x0F)
-                byte1 = contrast & 0xFF
-                with open("/config/pulsohr_settings", "wb") as f:
-                    f.write(bytes([byte0, byte1]))
+                MC.save(theme, scrolldir, scrollspd, contrast)
                 current_menu = main_menu
                 selected = 0
                 dr = (0, 4)
                 logo = True
-                menu.draw_menus(current_menu, selected, dr, logo)   
+                menu.draw_menus(current_menu, selected, dr, logo) 
+            elif (current_menu == main_menu):
+                while(Knob.is_pressed()):
+                    None
+                start_measure()
+                measurement_obj = StartMeasurement(Knob, menu.display)  
 
         if (selected == 1):
             if (current_menu == settings_menu):

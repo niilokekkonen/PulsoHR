@@ -81,14 +81,12 @@ class StartMeasurement:
         
         self.last_measurement = {}
 
-# Start measurement
+
 def start_measure():
     oled = OledDisplay().oled                
     start_obj = StartMeasurement(rot=knob(_rotA, _rotB, _rotSW), oled=oled)
     play = start_obj.start_measurement()
-    
 
-start_measure()
 
 """
 EXAMPLE OF USAGE!
