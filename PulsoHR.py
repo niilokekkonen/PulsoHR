@@ -7,7 +7,9 @@ import lib.ManageConf as MC
 Knob = knob(10, 11, 12)
 menu = menu_loader(14, 15)
 
-(theme, scrolldir, scrollspd, contrast) = MC.load()
+selected_user = "user1"
+
+(theme, scrolldir, scrollspd, contrast) = MC.load(selected_user)
 
 menu.display.invert(not theme)
 
@@ -47,13 +49,19 @@ while True:
     if (x_press):
         if (selected == 0):
             if (current_menu == settings_menu):
-                MC.save(theme, scrolldir, scrollspd, contrast)
+
+                #EXIT SETTINGS
+
+                MC.save(theme, scrolldir, scrollspd, contrast, selected_user)
                 current_menu = main_menu
                 selected = 0
                 dr = (0, 4)
                 logo = True
                 menu.draw_menus(current_menu, selected, dr, logo) 
             elif (current_menu == main_menu):
+
+                #START MEASURE
+
                 while(Knob.is_pressed()):
                     None
                 start_measure()
