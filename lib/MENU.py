@@ -106,6 +106,19 @@ class menu_loader:
         self.display.fill_rect(21, 36, int(Value / (255 if Type == "SLIDE_256" else 15) * 85), 8, 1)
         self.display.show()
     
+    def list_measurements(self, date, hr,readiness, age, stress, rmssd, pns, sns, sdnn, offsett):
+        self.display.fill(0)
+        self.display.text(f"Date: {date}", 0, 0 - offsett, 1)
+        self.display.text(f"HR: {hr} BPM", 0, 9 - offsett, 1)
+        self.display.text(f"Readiness: {readiness}", 0, 18 - offsett, 1)
+        self.display.text(f"Age: {age}", 0, 27 - offsett, 1)
+        self.display.text(f"Stress: {stress}", 0, 36 - offsett, 1)
+        self.display.text(f"RMSSD: {rmssd}", 0, 45 - offsett, 1)
+        self.display.text(f"PNS: {pns}", 0, 54 - offsett, 1)
+        self.display.text(f"SNS: {sns}", 0, 63 - offsett, 1)
+        self.display.text(f"SDNN: {sdnn}", 0, 72 - offsett, 1)
+        self.display.show()
+
 
 
     
