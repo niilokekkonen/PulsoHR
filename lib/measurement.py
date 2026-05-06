@@ -84,8 +84,10 @@ class SignalProcessor:
         self.current_sum = self.current_sum + sample - old_val
         # Putting the sample into ring buffer
         self.avg_buf[self.index] = sample
-        self.index = (self.index + 1) % _SMA_WINDOW # Looping the pointer
-        
+        self.index += 1 
+        # when index reaches size of window, back to start 
+        if self.index >= _SMA_WINDOW:
+            self.index = 0 # Reset pointer
         self.avg = self.current_sum // _SMA_WINDOW
         return self.avg
     
@@ -194,9 +196,9 @@ class Measurement:
         self.peakDetector = PeakDetector()
         
         # Initializing ibi_buffer
-        self.ibi_history = []
+        self.ibi_buff = []
         self.ibi_count = 0
-        self.ibi_buff = array.array('H', [0] * _IBI_WINDOW) # Buffer for moving average on the displayed screen 
+        self.rolling_ibi = 0
         self.ibi_index = 0
         self.ibi_sum = 0
         
@@ -243,22 +245,20 @@ class Measurement:
                 upper_th = (self.prev_ibi * 12) // 10 # 120% higher than the previous one
                 
                 if lower_th <= ibi_in_ms <= upper_th:
-                    self.ibi_history.append(ibi_in_ms)
+                    self.ibi_buff.append(ibi_in_ms)
+                    self.ibi_sum += ibi_in_ms
                     self.ibi_count += 1
+                    self.rolling_ibi += 1
                     
                 # Keeping the last 30 samples, in the printed BPM value
                 if self.ibi_count > _IBI_WINDOW:
-                    self.ibi_sum -= self.ibi_buff[self.ibi_index]
-                    
-                self.ibi_buff[self.ibi_index] = ibi_in_ms
-                self.ibi_sum += ibi_in_ms
-                self.ibi_index = (self.ibi_index + 1) % _IBI_WINDOW
-                
-                disp_count = min(self.ibi_count, _IBI_WINDOW)
+                    ibi_index = len(self.ibi_buff) - 31
+                    self.ibi_sum -= self.ibi_buff[ibi_index]
+                    self.rolling_ibi = _IBI_WINDOW
                 # preventing division by zero
-                if disp_count > 0:
+                if self.ibi_count > 0:
                     # ibi & BPM
-                    self.avg_ibi = self.ibi_sum // disp_count #ms
+                    self.avg_ibi = self.ibi_sum // self.rolling_ibi #ms
                     self.bpm = _IBI_FACTOR // self.avg_ibi
                     
                 self.prev_ibi = ibi_in_ms
@@ -309,12 +309,10 @@ class Measurement:
                 break
             
             # Reading fifo when it's not empty
-            loop_count = 0
             while not self.sensor.samples.empty():
                 
                 sample = self.sensor.samples.get()
                 self.sample_count += 1
-                loop_count += 1
                 
             
                 # filtered signal    
@@ -348,6 +346,7 @@ class Measurement:
                 self.oled.fill_rect(0, 0, 128, 16, 0)
                 self.oled.text(f"HR:{self.bpm:.0f}", 0, 0, 1)
                 self.oled.text(f"left:{time_left}s", 65, 0, 1)
-                self.oled.blit(self.framebuffer, 0, 16)                
+                self.oled.blit(self.framebuffer, 0, 16)
+                
                 self.oled.show()
                 self.update_oled = False
