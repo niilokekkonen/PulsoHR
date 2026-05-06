@@ -9,9 +9,6 @@ import framebuf, ujson, utime
 from machine import Pin
 _sw1_pin = const(8)
 _sw0_pin = const(9)
-_rotA = const(10)
-_rotB = const(11)
-_rotSW = const(12)
 
 
 class StartMeasurement:
@@ -61,7 +58,7 @@ class StartMeasurement:
                 return data
             elif self.btn1() == 0:
                 self.measuring = False
-                break
+                return None
         
     # Save data to a file
     def send_measurement(self, analysis_object):
@@ -77,8 +74,9 @@ class StartMeasurement:
 
 def start_measure(oled, knob):                
     start_obj = StartMeasurement(oled=oled, rot=knob)
+    oled.fill(0)
     play = start_obj.start_measurement()
-    return play if play not None else 0
+    return play if play is not None else 0
 
 
 #start_measure()
