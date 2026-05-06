@@ -57,7 +57,8 @@ class StartMeasurement:
                 self.oled.text(f'rmssd:{analyse_obj.rmssd}', x, y +20, colour) # Show results
                 self.oled.text(f'sdnn:{analyse_obj.sdnn}', x, y+30, colour)
                 self.oled.show()
-                self.send_measurement(analyse_obj) # Save the measurement to file
+                data = self.send_measurement(analyse_obj) # Save the measurement to file
+                return data
             elif self.btn1() == 0:
                 self.measuring = False
                 break
@@ -74,10 +75,10 @@ class StartMeasurement:
         return self.last_measurement # Sending data for further analysis (Kubios)
         
 
-def start_measure():
-    oled = OledDisplay().oled                
-    start_obj = StartMeasurement(rot=knob(_rotA, _rotB, _rotSW), oled=oled)
+def start_measure(oled, knob):                
+    start_obj = StartMeasurement(oled=oled, rot=knob)
     play = start_obj.start_measurement()
+    return play if play not None else 0
 
 
 #start_measure()
