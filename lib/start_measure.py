@@ -3,22 +3,20 @@ from oled_obj import OledDisplay
 from analyze import Analysis
 import micropython, gc
 
-from lib.KNOB import knob
-
 import framebuf, ujson, utime
 from machine import Pin
-_sw1_pin = const(8)
-_sw0_pin = const(9)
+_SW1_PIN = const(8)
+_SW0_PIN = const(9)
 
 
 class StartMeasurement:
-    def __init__(self, rot, oled, button_pin=_sw1_pin):
+    def __init__(self, rot, oled, btn1_pin=_SW1_PIN, btn2_pin=_SW0_PIN):
         # Making instances of objects
         self.oled = oled
         self.measurement = Measurement(self.oled)
         self.rotary = rot
-        self.btn1 = Pin(button_pin, Pin.IN, Pin.PULL_UP)
-        self.btn2 = Pin(_sw0_pin, Pin.IN, Pin.PULL_UP)
+        self.btn1 = Pin(btn1_pin, Pin.IN, Pin.PULL_UP)
+        self.btn2 = Pin(btn2_pin, Pin.IN, Pin.PULL_UP)
 
         self.measuring = False
         
@@ -77,6 +75,3 @@ def start_measure(oled, knob):
     oled.fill(0)
     play = start_obj.start_measurement()
     return play if play is not None else 0
-
-
-#start_measure()
