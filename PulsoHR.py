@@ -56,7 +56,6 @@ while True:
 
     if (x_press):
         if (current_menu == history_menu):
-            selected = 0
 
             if (selected == 0):
                 current_menu = main_menu
@@ -123,6 +122,7 @@ while True:
                     dr = (0, len(history_menu))
                 else:
                     dr = (0, 4)
+                selected = 0
                 menu.draw_menus(current_menu, selected, dr, logo)
                 while (Knob.is_pressed()): 
                     None
