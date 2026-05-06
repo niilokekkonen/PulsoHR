@@ -4,12 +4,15 @@ from lib.start_measure import start_measure, StartMeasurement
 import time
 import lib.ManageConf as MC
 from lib.LoadDataFile import LoadDataFile, CreateDataFile, LoadDataFileList
+import lib.profiles as Profiles
 
 
 Knob = knob(10, 11, 12)
 menu = menu_loader(14, 15)
 
-selected_user = "user1"
+profile = Profiles.ProfileApp(menu.display)
+
+selected_user = profile.selected_user
 
 (theme, scrolldir, scrollspd, contrast) = MC.load(selected_user)
 
@@ -53,6 +56,7 @@ while True:
 
     if (x_press):
         if (current_menu == history_menu):
+            selected = 0
 
             if (selected == 0):
                 current_menu = main_menu
@@ -100,8 +104,7 @@ while True:
 
                 while(Knob.is_pressed()):
                     None
-                start_measure()
-                measurement_obj = StartMeasurement(Knob, menu.display)
+                start_measure(menu.display, Knob)
                 while(not Knob.is_pressed()):
                     None
                 menu.draw_menus(current_menu, selected, dr, logo) 
@@ -162,7 +165,20 @@ while True:
                     elif (rot == -1 and scrollspd > 1):
                         scrollspd -= 1
                         menu.draw_slider_menu("Scroll Speed", scrollspd, "SLIDE_16")
-                menu.draw_settings_menu(current_menu, selected, dr, [0, theme, contrast, scrollspd, scrolldir])                        
+                menu.draw_settings_menu(current_menu, selected, dr, [0, theme, contrast, scrollspd, scrolldir]) 
+
+            elif (current_menu == main_menu):
+                while (Knob.is_pressed()):
+                    None
+                profile.run()
+                selected_user = profile.selected_user
+                (theme, scrolldir, scrollspd, contrast) = MC.load(selected_user)
+                menu.display.invert(not theme)
+
+                menu.display.contrast(255)
+
+                menu.draw_menus(current_menu, selected, dr, logo) 
+
 
         if (selected == 4):
             if (current_menu == settings_menu):

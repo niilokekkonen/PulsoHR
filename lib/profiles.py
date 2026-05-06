@@ -83,12 +83,12 @@ def delete_profile_from_disk(username):
 ## and immediately starts the main UI loop.
 
 class ProfileApp:
-    def __init__(self):
-        i2c_bus                 = I2C(1, sda=Pin(14), scl=Pin(15))
-        self.display            = ssd1306.SSD1306_I2C(128, 64, i2c_bus)
+    def __init__(self, display):
+        self.display            = display
         self.knob               = knob(10, 11, 12)
         self.button_is_held     = False   ## Tracks whether the button is currently being held down
         self.button_press_time  = 0       ## Stores the millisecond timestamp when the button was first pressed
+        self.selected_user      = ""
         self.profiles           = load_all_profiles()
         self.run()
 
@@ -374,13 +374,13 @@ class ProfileApp:
                 self.create_profile()
             elif user_choice >= 0:
                 ## existing profile was selected then show the view/delete submenu
-                submenu_choice = self.show_menu(self.profiles[user_choice].get("Name", "Profile"), ["View", "Delete"])
+                submenu_choice = self.show_menu(self.profiles[user_choice].get("Name", "Profile"), ["Use", "Delete"])
                 if submenu_choice == 0:
-                    self.view_profile(self.profiles[user_choice])
+                    self.selected_user = self.profiles[user_choice].get("Name")
+                    break
                 elif submenu_choice == 1:
                     self.delete_profile(user_choice)
 
 
 ## calls the app then runs the UI loop
 
-ProfileApp()
