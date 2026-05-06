@@ -70,18 +70,9 @@ class StartMeasurement:
         self.last_measurement['timestamp'] = utime.time()
         self.last_measurement['data'] = analysis_object.ibi_buff
         self.last_measurement['type'] = 'RRI'
-        try:
-            with open('data.json', 'w') as save_file:
-                ujson.dump(self.last_measurement, save_file)
-                print('data saved succesfully')
-                
-        except Exception as save_error:
-            print('Failed to save measured data', save_error)
-            
+
         return self.last_measurement # Sending data for further analysis (Kubios)
         
-        self.last_measurement = {}
-
 
 def start_measure():
     oled = OledDisplay().oled                
