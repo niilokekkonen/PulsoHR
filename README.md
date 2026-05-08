@@ -8,6 +8,12 @@
 - Oled display, (size 128 X 64)
 - Rotary knob
 
+# How to install software
+* Change GPIO pin numbers to match your own. 
+* Use mpremote to copy the project onto your microcontroller
+
+* mpremote cp fs * :
+
 
 # Software Requirements
 * [PulsoHR_Firmware](https://github.com/hylsy4/PulsoHR)
