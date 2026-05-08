@@ -4,7 +4,9 @@ from lib.start_measure import start_measure, StartMeasurement
 import time
 import lib.ManageConf as MC
 from lib.LoadDataFile import LoadDataFile, CreateDataFile, LoadDataFileList
+from lib import Kubios_finale as KF
 import lib.profiles as Profiles
+
 
 
 Knob = knob(10, 11, 12)
@@ -13,6 +15,11 @@ menu = menu_loader(14, 15)
 profile = Profiles.ProfileApp(menu.display)
 
 selected_user = profile.selected_user
+
+KF.USER = selected_user
+
+KF.connect_wlan()
+mqtt_client = KF.connect_mqtt()
 
 (theme, scrolldir, scrollspd, contrast) = MC.load(selected_user)
 
@@ -35,6 +42,7 @@ current_menu = main_menu
 menu.draw_menus(current_menu, selected, dr, logo)
 
 while True:
+    mqtt_client.check_msg()
     x = Knob.rot_dir_MStep(16 - scrollspd)
     x_press = Knob.is_pressed()
     if (x):
@@ -103,7 +111,19 @@ while True:
 
                 while(Knob.is_pressed()):
                     None
-                start_measure(menu.display, Knob)
+                measurement_data = start_measure(menu.display, Knob)
+                 if measurement_data != 0:
+                    KF.send_kubios_request(
+                        mqtt_client,
+                        measurement_data["data"]
+                    )
+
+                    while KF.kubios_data is None:
+                        mqtt_client.check_msg()
+                        time.sleep(0.1)
+
+                    KF.save_if_ready()
+
                 while(not Knob.is_pressed()):
                     None
                 menu.draw_menus(current_menu, selected, dr, logo) 
